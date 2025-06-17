@@ -3,19 +3,41 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:go_router/go_router.dart';
 import '../models/project_model.dart';
 import '../services/firebase_service.dart';
+import '../services/local_storage.dart';
 
-class ProjectCard extends StatelessWidget {
+class ProjectCard extends StatefulWidget {
   final ProjectModel project;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
-  final FirebaseService _firebaseService = FirebaseService();
+  final VoidCallback? onTap;
 
-  ProjectCard({
-    super.key,
+  const ProjectCard({
+    Key? key,
     required this.project,
     this.onEdit,
     this.onDelete,
-  });
+    this.onTap,
+  }) : super(key: key);
+
+  @override
+  State<ProjectCard> createState() => _ProjectCardState();
+}
+
+class _ProjectCardState extends State<ProjectCard> {
+  late final FirebaseService _firebaseService;
+  late Future<List<dynamic>> _ideasFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initServices();
+  }
+
+  Future<void> _initServices() async {
+    final localStorage = await LocalStorage.instance;
+    _firebaseService = FirebaseService(localStorage: localStorage);
+    _ideasFuture = _firebaseService.getIdeas(widget.project.id);
+  }
 
   Future<void> _launchUrl(String? urlString) async {
     if (urlString == null) return;
@@ -30,10 +52,10 @@ class ProjectCard extends StatelessWidget {
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
-      case 'active':
-        return Colors.green;
-      case 'completed':
+      case 'in progress':
         return Colors.blue;
+      case 'completed':
+        return Colors.green;
       case 'on hold':
         return Colors.orange;
       default:
@@ -43,192 +65,81 @@ class ProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final project = widget.project;
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            title: Text(
-              project.title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      margin: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      project.title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.account_tree),
+                        tooltip: 'Mind Map',
+                        onPressed: () {
+                          context.push('/mind-map/${project.id}');
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _getStatusColor(project.status),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          project.status,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (project.description.isNotEmpty) ...[
+                const SizedBox(height: 8),
                 Text(
                   project.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.circle,
-                      size: 8,
-                      color: _getStatusColor(project.status),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      project.status,
-                      style: TextStyle(
-                        color: _getStatusColor(project.status),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.account_tree),
-                  onPressed: () => context.push('/mind-map/${project.id}'),
-                  tooltip: 'View Mind Map',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.auto_awesome),
-                  onPressed: () => context.push('/ai/portfolio/${project.id}'),
-                  tooltip: 'View Portfolio',
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'edit':
-                        onEdit?.call();
-                        break;
-                      case 'delete':
-                        onDelete?.call();
-                        break;
-                      case 'github':
-                        _launchUrl(project.githubUrl);
-                        break;
-                      case 'demo':
-                        _launchUrl(project.demoUrl);
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    if (onEdit != null)
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.edit),
-                            SizedBox(width: 8),
-                            Text('Edit'),
-                          ],
-                        ),
-                      ),
-                    if (onDelete != null)
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete),
-                            SizedBox(width: 8),
-                            Text('Delete'),
-                          ],
-                        ),
-                      ),
-                    if (project.githubUrl != null)
-                      const PopupMenuItem(
-                        value: 'github',
-                        child: Row(
-                          children: [
-                            Icon(Icons.code),
-                            SizedBox(width: 8),
-                            Text('View Code'),
-                          ],
-                        ),
-                      ),
-                    if (project.demoUrl != null)
-                      const PopupMenuItem(
-                        value: 'demo',
-                        child: Row(
-                          children: [
-                            Icon(Icons.launch),
-                            SizedBox(width: 8),
-                            Text('View Demo'),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Wrap(
-              spacing: 8,
-              children: project.technologies
-                  .map((tech) => Chip(
-                        label: Text(tech),
-                        backgroundColor:
-                            Theme.of(context).colorScheme.surfaceVariant,
-                      ))
-                  .toList(),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Portfolio',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
+              if (project.technologies.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                StreamBuilder<List<dynamic>>(
-                  stream: _firebaseService.getIdeas(project.id),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return Text('Error: ${snapshot.error}');
-                    }
-
-                    if (!snapshot.hasData) {
-                      return const CircularProgressIndicator();
-                    }
-
-                    final ideas = snapshot.data!;
-                    if (ideas.isEmpty) {
-                      return const Text(
-                        'No ideas in portfolio yet. Click the wand icon to generate ideas.',
-                        style: TextStyle(color: Colors.grey),
-                      );
-                    }
-
-                    return Column(
-                      children: [
-                        Text(
-                          '${ideas.length} ideas in portfolio',
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton.icon(
-                          onPressed: () =>
-                              context.push('/ai/portfolio/${project.id}'),
-                          icon: const Icon(Icons.auto_awesome),
-                          label: const Text('View Portfolio'),
-                        ),
-                      ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: project.technologies.map((tech) {
+                    return Chip(
+                      label: Text(tech),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     );
-                  },
+                  }).toList(),
                 ),
               ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 {
-    "name": "new_flutter_web_app",
-    "short_name": "new_flutter_web_app",
+    "name": "sparkfold",
+    "short_name": "sparkfold",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

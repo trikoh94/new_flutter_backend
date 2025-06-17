@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat API Test</title>
+    <style>
+        body { font-family: Arial; max-width: 800px; margin: 20px auto; padding: 0 20px; }
+        #response { white-space: pre-wrap; background: #f5f5f5; padding: 10px; margin-top: 10px; }
+        button { padding: 10px 20px; }
+    </style>
+</head>
+<body>
+    <h1>Chat API Test</h1>
+    <button onclick="testAPI()">Test API</button>
+    <div id="response"></div>
+
+    <script>
+        async function testAPI() {
+            const response = document.getElementById('response');
+            response.textContent = 'Loading...';
+            
+            try {
+                const result = await fetch('https://ai-sdk-starter-groq-git-main-trikoh94s-projects.vercel.app/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        messages: [{
+                            role: "user",
+                            content: "모바일 앱 비즈니스 아이디어 하나만 제안해주세요."
+                        }]
+                    })
+                });
+                
+                const data = await result.json();
+                response.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                response.textContent = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html> 

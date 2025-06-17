@@ -1,17 +1,20 @@
 {
-  "name": "ai-sdk-starter-groq",
-  "version": "0.1.0",
+  "name": "ideation-app",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "dev": "flutter run -d chrome",
+    "build": "flutter build web",
+    "start": "flutter run -d chrome"
   },
   "dependencies": {
+    "@vercel/static": "^1.0.0",
+    "ai": "^2.2.35",
     "next": "^14.2.28"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "@types/react": "19.1.2",
     "typescript": "^5.0.0"
   },
   "description": "A new Flutter project.",

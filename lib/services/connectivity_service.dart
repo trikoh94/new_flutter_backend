@@ -16,8 +16,9 @@ class ConnectivityStatus {
 
 class ConnectivityService {
   final Connectivity _connectivity = Connectivity();
-  final FirebaseService _firebaseService = FirebaseService();
-  StreamSubscription<ConnectivityResult>? _subscription;
+  late final FirebaseService _firebaseService;
+  late final LocalStorage _localStorage;
+  StreamSubscription<List<ConnectivityResult>>? _subscription;
   bool _isOnline = true;
   bool _isSyncing = false;
 
@@ -31,12 +32,14 @@ class ConnectivityService {
   ConnectivityService._internal();
 
   Future<void> initialize() async {
+    _localStorage = await LocalStorage.instance;
+    _firebaseService = FirebaseService(localStorage: _localStorage);
     _isOnline = await _checkConnection();
     _notifyStatusChange();
 
-    _subscription = _connectivity.onConnectivityChanged.listen((result) async {
+    _subscription = _connectivity.onConnectivityChanged.listen((results) async {
       final wasOnline = _isOnline;
-      _isOnline = result != ConnectivityResult.none;
+      _isOnline = !results.contains(ConnectivityResult.none);
       _notifyStatusChange();
 
       if (!wasOnline && _isOnline) {
@@ -62,24 +65,16 @@ class ConnectivityService {
     _notifyStatusChange();
 
     try {
-      final unsyncedItems = await LocalStorage.getUnsyncedItems();
-      for (var key in unsyncedItems) {
-        if (key.startsWith('idea_')) {
-          final ideaId = key.substring(5);
-          final idea = await LocalStorage.getIdea(ideaId);
-          if (idea != null) {
-            final categoryId = idea.id.split('_')[0];
-            await _firebaseService.updateIdea(idea, categoryId);
-            await LocalStorage.markAsSynced(key);
-          }
-        } else if (key.startsWith('category_')) {
-          final categoryId = key.substring(9);
-          final category = await LocalStorage.getCategory(categoryId);
-          if (category != null) {
-            await _firebaseService.updateCategory(category);
-            await LocalStorage.markAsSynced(key);
-          }
-        }
+      // Sync ideas
+      final ideas = await _localStorage.getIdeas();
+      for (var idea in ideas) {
+        await _firebaseService.updateIdea(idea);
+      }
+
+      // Sync categories
+      final categories = await _localStorage.getCategories();
+      for (var category in categories) {
+        await _firebaseService.updateCategory(category);
       }
     } catch (e) {
       debugPrint('Error syncing with Firebase: $e');

@@ -1,6 +1,33 @@
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+Future<void> testAPI() async {
+  // Vercel 배포 URL
+  const baseUrl = 'https://ideation-hub-backend.vercel.app';
+
+  try {
+    // Test endpoint
+    print('Testing /api/test endpoint...');
+    final testResponse = await http.get(Uri.parse('$baseUrl/api/test'));
+    print('Test Response Status: ${testResponse.statusCode}');
+    print('Test Response Body: ${testResponse.body}');
+
+    // Generate idea endpoint
+    print('\nTesting /api/groq endpoint...');
+    final ideaResponse = await http.post(
+      Uri.parse('$baseUrl/api/groq'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'prompt': 'Generate a business idea for a sustainable fashion startup'
+      }),
+    );
+    print('Idea Response Status: ${ideaResponse.statusCode}');
+    print('Idea Response Body: ${ideaResponse.body}');
+  } catch (e) {
+    print('Error: $e');
+  }
+}
 
 void main() async {
   // Load environment variables
@@ -32,4 +59,6 @@ void main() async {
   } catch (e) {
     print('Error: $e');
   }
+
+  await testAPI();
 }

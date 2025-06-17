@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../services/ai_service.dart';
-import '../../models/idea.dart';
+import '../../models/idea_model.dart';
+import '../../services/local_storage.dart';
 
 class MindMapAnalyzerScreen extends StatefulWidget {
-  final List<Idea> ideas;
+  final List<IdeaModel> ideas;
 
   const MindMapAnalyzerScreen({
     super.key,
@@ -15,11 +16,22 @@ class MindMapAnalyzerScreen extends StatefulWidget {
 }
 
 class _MindMapAnalyzerScreenState extends State<MindMapAnalyzerScreen> {
-  final _aiService = AIService();
+  late final AIService _aiService;
   bool _isLoading = false;
-  String? _analysis;
+  Map<String, dynamic>? _analysis;
   String? _errorMessage;
   List<String>? _suggestions;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAIService();
+  }
+
+  Future<void> _initAIService() async {
+    final localStorage = await LocalStorage.instance;
+    _aiService = AIService(localStorage: localStorage);
+  }
 
   Future<void> _analyzeMindMap() async {
     setState(() {
@@ -52,7 +64,7 @@ class _MindMapAnalyzerScreenState extends State<MindMapAnalyzerScreen> {
     });
 
     try {
-      final suggestions = await _aiService.suggestConnections(idea);
+      final suggestions = await _aiService.suggestConnections([idea]);
       setState(() {
         _suggestions = suggestions;
       });
@@ -98,22 +110,15 @@ class _MindMapAnalyzerScreenState extends State<MindMapAnalyzerScreen> {
                   ),
                 )),
             const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _isLoading ? null : _analyzeMindMap,
-              child: _isLoading
-                  ? const CircularProgressIndicator()
-                  : const Text('Analyze Mind Map'),
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.red),
-                textAlign: TextAlign.center,
+            if (_isLoading)
+              const Center(child: CircularProgressIndicator())
+            else
+              ElevatedButton(
+                onPressed: _analyzeMindMap,
+                child: const Text('Analyze Mind Map'),
               ),
-            ],
             if (_analysis != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               const Text(
                 'Analysis:',
                 style: TextStyle(
@@ -125,32 +130,60 @@ class _MindMapAnalyzerScreenState extends State<MindMapAnalyzerScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(_analysis!),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_analysis!['summary'] != null)
+                        Text('Summary: ${_analysis!['summary']}'),
+                      if (_analysis!['themes'] != null) ...[
+                        const SizedBox(height: 8),
+                        const Text('Themes:',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        ...(_analysis!['themes'] as List)
+                            .map((theme) => Text('• $theme')),
+                      ],
+                      if (_analysis!['suggestions'] != null) ...[
+                        const SizedBox(height: 8),
+                        const Text('Suggestions:',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        ...(_analysis!['suggestions'] as List)
+                            .map((suggestion) => Text('• $suggestion')),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],
             if (_suggestions != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               const Text(
-                'Suggested Connections:',
+                'Suggestions:',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
-              ..._suggestions!.map((suggestion) => Card(
-                    child: ListTile(
-                      title: Text(suggestion),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () {
-                          // TODO: Add suggestion as a new idea
-                        },
-                      ),
-                    ),
-                  )),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _suggestions!
+                        .map((suggestion) => Text('• $suggestion'))
+                        .toList(),
+                  ),
+                ),
+              ),
             ],
+            if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
           ],
         ),
       ),

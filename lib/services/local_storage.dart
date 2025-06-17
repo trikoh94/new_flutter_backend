@@ -1,124 +1,381 @@
-import 'package:hive_flutter/hive_flutter.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import '../models/idea.dart';
 import '../models/category.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/project_model.dart';
+import '../models/idea_model.dart';
+import 'package:path_provider/path_provider.dart';
+import '../models/portfolio_model.dart';
+
+import '../models/idea_status.dart';
 
 class LocalStorage {
-  static final LocalStorage _instance = LocalStorage._internal();
-  factory LocalStorage() => _instance;
-  LocalStorage._internal();
+  static LocalStorage? _instance;
+  late SharedPreferences _prefs;
+  static const int _maxDataSize = 1024 * 1024; // 1MB limit
 
-  static const String _ideasBox = 'ideas';
-  static const String _projectsBox = 'projects';
-  static const String _categoriesBox = 'categories';
-  static const String _syncStatusBox = 'sync_status';
+  LocalStorage._();
 
-  Future<void> init() async {
-    if (kIsWeb) {
-      Hive.init('mindmap_db');
-    } else {
-      await Hive.initFlutter();
+  static Future<LocalStorage> get instance async {
+    if (_instance == null) {
+      _instance = LocalStorage._();
+      await _instance!._init();
     }
+    return _instance!;
+  }
 
-    // Register adapters
-    if (!Hive.isAdapterRegistered(0)) {
-      Hive.registerAdapter(IdeaAdapter());
+  Future<void> _init() async {
+    try {
+      _prefs = await SharedPreferences.getInstance();
+    } catch (e) {
+      throw Exception('Failed to initialize SharedPreferences: $e');
     }
-    if (!Hive.isAdapterRegistered(1)) {
-      Hive.registerAdapter(ProjectModelAdapter());
-    }
-    if (!Hive.isAdapterRegistered(2)) {
-      Hive.registerAdapter(CategoryAdapter());
-    }
+  }
 
-    // Open boxes
-    await Hive.openBox<Idea>(_ideasBox);
-    await Hive.openBox<ProjectModel>(_projectsBox);
-    await Hive.openBox<Category>(_categoriesBox);
-    await Hive.openBox<Map>(_syncStatusBox);
+  // Helper method to safely encode data
+  String _safeEncode(dynamic data) {
+    try {
+      final encoded = jsonEncode(data);
+      if (encoded.length > _maxDataSize) {
+        throw Exception(
+            'Data size exceeds maximum limit of $_maxDataSize bytes');
+      }
+      return encoded;
+    } catch (e) {
+      throw Exception('Failed to encode data: $e');
+    }
+  }
+
+  // Helper method to safely decode data
+  T _safeDecode<T>(String? jsonString, T Function(List<dynamic>) fromJson) {
+    try {
+      if (jsonString == null) return fromJson([]);
+      final decoded = jsonDecode(jsonString) as List<dynamic>;
+      return fromJson(decoded);
+    } catch (e) {
+      throw Exception('Failed to decode data: $e');
+    }
+  }
+
+  // Portfolio methods
+  Future<void> savePortfolios(List<PortfolioModel> portfolios) async {
+    try {
+      final encoded = _safeEncode(portfolios.map((p) => p.toMap()).toList());
+      await _prefs.setString('portfolios', encoded);
+    } catch (e) {
+      throw Exception('Failed to save portfolios: $e');
+    }
+  }
+
+  Future<List<PortfolioModel>> getPortfolios() async {
+    try {
+      final portfoliosJson = _prefs.getString('portfolios');
+      return _safeDecode<List<PortfolioModel>>(
+        portfoliosJson,
+        (list) => list.map((p) => PortfolioModel.fromMap(p)).toList(),
+      );
+    } catch (e) {
+      print('Error getting portfolios: $e');
+      return [];
+    }
+  }
+
+  // Project methods
+  Future<void> saveProjects(List<ProjectModel> projects) async {
+    try {
+      final encoded = _safeEncode(projects.map((p) => p.toMap()).toList());
+      await _prefs.setString('projects', encoded);
+    } catch (e) {
+      throw Exception('Failed to save projects: $e');
+    }
+  }
+
+  Future<List<ProjectModel>> getProjects() async {
+    try {
+      final projectsJson = _prefs.getString('projects');
+      return _safeDecode<List<ProjectModel>>(
+        projectsJson,
+        (list) => list
+            .map((p) => ProjectModel.fromMap(p, p['id'] as String))
+            .toList(),
+      );
+    } catch (e) {
+      print('Error getting projects: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveProject(ProjectModel project) async {
+    try {
+      final projects = await getProjects();
+      final index = projects.indexWhere((p) => p.id == project.id);
+      if (index != -1) {
+        projects[index] = project;
+      } else {
+        projects.add(project);
+      }
+      await saveProjects(projects);
+    } catch (e) {
+      throw Exception('Failed to save project: $e');
+    }
+  }
+
+  // Idea methods
+  Future<IdeaModel?> getIdea(String id) async {
+    try {
+      final ideas = await getIdeas();
+      return ideas.firstWhere(
+        (i) => i.id == id,
+        orElse: () => throw Exception('Idea not found'),
+      );
+    } catch (e) {
+      print('Error getting idea: $e');
+      return null;
+    }
+  }
+
+  Future<void> saveIdea(IdeaModel idea) async {
+    try {
+      final ideas = await getIdeas();
+      final index = ideas.indexWhere((i) => i.id == idea.id);
+      if (index != -1) {
+        ideas[index] = idea;
+      } else {
+        ideas.add(idea);
+      }
+      await saveIdeas(ideas);
+    } catch (e) {
+      throw Exception('Failed to save idea: $e');
+    }
+  }
+
+  Future<void> updateIdea(IdeaModel idea) async {
+    await saveIdea(idea);
+  }
+
+  Future<void> deleteIdea(String id) async {
+    try {
+      final ideas = await getIdeas();
+      ideas.removeWhere((i) => i.id == id);
+      await saveIdeas(ideas);
+    } catch (e) {
+      throw Exception('Failed to delete idea: $e');
+    }
+  }
+
+  Stream<List<IdeaModel>> watchIdeas() async* {
+    while (true) {
+      try {
+        yield await getIdeas();
+        await Future.delayed(const Duration(seconds: 1));
+      } catch (e) {
+        print('Error watching ideas: $e');
+        yield [];
+      }
+    }
+  }
+
+  Future<List<IdeaModel>> getIdeasByProject(String projectId) async {
+    try {
+      final ideas = await getIdeas();
+      return ideas.where((idea) => idea.projectId == projectId).toList();
+    } catch (e) {
+      print('Error getting ideas by project: $e');
+      return [];
+    }
+  }
+
+  Future<List<IdeaModel>> getRecentIdeas({int limit = 10}) async {
+    try {
+      final ideas = await getIdeas();
+      ideas.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return ideas.take(limit).toList();
+    } catch (e) {
+      print('Error getting recent ideas: $e');
+      return [];
+    }
+  }
+
+  Future<List<IdeaModel>> getSharedIdeas() async {
+    try {
+      final ideas = await getIdeas();
+      return ideas.where((idea) => idea.metadata['isShared'] == true).toList();
+    } catch (e) {
+      print('Error getting shared ideas: $e');
+      return [];
+    }
+  }
+
+  Future<void> updateIdeaPosition(String ideaId, double x, double y) async {
+    try {
+      final idea = await getIdea(ideaId);
+      if (idea != null) {
+        final updatedIdea = idea.copyWith(
+          metadata: {
+            ...idea.metadata,
+            'x': x,
+            'y': y,
+          },
+        );
+        await saveIdea(updatedIdea);
+      }
+    } catch (e) {
+      throw Exception('Failed to update idea position: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> analyzeIdea(String ideaId) async {
+    try {
+      final idea = await getIdea(ideaId);
+      if (idea == null) {
+        throw Exception('Idea not found');
+      }
+      return {
+        'title': idea.title,
+        'description': idea.description,
+        'createdAt': idea.createdAt,
+        'updatedAt': idea.updatedAt,
+        'isAIGenerated': idea.metadata['isAIGenerated'] ?? false,
+      };
+    } catch (e) {
+      throw Exception('Failed to analyze idea: $e');
+    }
+  }
+
+  // General methods
+  Future<void> setString(String key, String value) async {
+    try {
+      if (value.length > _maxDataSize) {
+        throw Exception(
+            'Data size exceeds maximum limit of $_maxDataSize bytes');
+      }
+      await _prefs.setString(key, value);
+    } catch (e) {
+      throw Exception('Failed to set string: $e');
+    }
+  }
+
+  Future<String?> getString(String key) async {
+    try {
+      return _prefs.getString(key);
+    } catch (e) {
+      print('Error getting string: $e');
+      return null;
+    }
+  }
+
+  Future<void> setBool(String key, bool value) async {
+    try {
+      await _prefs.setBool(key, value);
+    } catch (e) {
+      throw Exception('Failed to set bool: $e');
+    }
+  }
+
+  Future<bool?> getBool(String key) async {
+    try {
+      return _prefs.getBool(key);
+    } catch (e) {
+      print('Error getting bool: $e');
+      return null;
+    }
+  }
+
+  Future<void> remove(String key) async {
+    try {
+      await _prefs.remove(key);
+    } catch (e) {
+      throw Exception('Failed to remove key: $e');
+    }
+  }
+
+  Future<void> clear() async {
+    try {
+      await _prefs.clear();
+    } catch (e) {
+      throw Exception('Failed to clear storage: $e');
+    }
   }
 
   // Ideas
-  static Future<void> saveIdea(Idea idea) async {
-    final box = await Hive.openBox<Idea>(_ideasBox);
-    await box.put(idea.id, idea);
-    _updateSyncStatus('idea_${idea.id}', false);
+  Future<void> saveIdeas(List<IdeaModel> ideas) async {
+    try {
+      // Filter out any null values and ensure all ideas are valid
+      final filtered =
+          ideas.where((idea) => idea.id.isNotEmpty).toList();
+      if (filtered.isEmpty) {
+        throw Exception('No valid ideas to save');
+      }
+      final encoded =
+          _safeEncode(filtered.map((idea) => idea.toMap()).toList());
+      await _prefs.setString('ideas', encoded);
+    } catch (e) {
+      print('Error saving ideas: $e');
+      throw Exception('Failed to save ideas: $e');
+    }
   }
 
-  static Future<List<Idea>> getIdeas() async {
-    final box = await Hive.openBox<Idea>(_ideasBox);
-    return box.values.toList();
-  }
-
-  static Future<Idea?> getIdea(String id) async {
-    final box = await Hive.openBox<Idea>(_ideasBox);
-    return box.get(id);
-  }
-
-  // Projects
-  static Future<void> saveProject(ProjectModel project) async {
-    final box = await Hive.openBox<ProjectModel>(_projectsBox);
-    await box.put(project.id, project);
-    _updateSyncStatus('project_${project.id}', false);
-  }
-
-  static Future<List<ProjectModel>> getProjects() async {
-    final box = await Hive.openBox<ProjectModel>(_projectsBox);
-    return box.values.toList();
-  }
-
-  static Future<ProjectModel?> getProject(String id) async {
-    final box = await Hive.openBox<ProjectModel>(_projectsBox);
-    return box.get(id);
+  Future<List<IdeaModel>> getIdeas() async {
+    try {
+      final ideasJson = _prefs.getString('ideas');
+      return _safeDecode<List<IdeaModel>>(
+        ideasJson,
+        (list) => list.map((map) => IdeaModel.fromMap(map)).toList(),
+      );
+    } catch (e) {
+      print('Error getting ideas: $e');
+      return [];
+    }
   }
 
   // Categories
-  static Future<void> saveCategory(Category category) async {
-    final box = await Hive.openBox<Category>(_categoriesBox);
-    await box.put(category.id, category);
-    _updateSyncStatus('category_${category.id}', false);
+  Future<void> saveCategories(List<Category> categories) async {
+    try {
+      final encoded =
+          _safeEncode(categories.map((category) => category.toMap()).toList());
+      await _prefs.setString('categories', encoded);
+    } catch (e) {
+      throw Exception('Failed to save categories: $e');
+    }
   }
 
-  static Future<List<Category>> getCategories() async {
-    final box = await Hive.openBox<Category>(_categoriesBox);
-    return box.values.toList();
+  Future<List<Category>> getCategories() async {
+    try {
+      final categoriesJson = _prefs.getString('categories');
+      return _safeDecode<List<Category>>(
+        categoriesJson,
+        (list) => list.map((map) => Category.fromMap(map)).toList(),
+      );
+    } catch (e) {
+      print('Error getting categories: $e');
+      return [];
+    }
   }
 
-  static Future<Category?> getCategory(String id) async {
-    final box = await Hive.openBox<Category>(_categoriesBox);
-    return box.get(id);
+  // Sync status
+  Future<void> setLastSyncTime(DateTime time) async {
+    try {
+      await _prefs.setString('last_sync_time', time.toIso8601String());
+    } catch (e) {
+      throw Exception('Failed to set last sync time: $e');
+    }
   }
 
-  // Sync Status
-  static Future<void> _updateSyncStatus(String key, bool isSynced) async {
-    final box = await Hive.openBox<Map>(_syncStatusBox);
-    await box.put(
-        key, {'key': key, 'isSynced': isSynced, 'lastUpdated': DateTime.now()});
+  Future<DateTime?> getLastSyncTime() async {
+    try {
+      final timeString = _prefs.getString('last_sync_time');
+      if (timeString == null) return null;
+      return DateTime.parse(timeString);
+    } catch (e) {
+      print('Error getting last sync time: $e');
+      return null;
+    }
   }
 
-  static Future<List<String>> getUnsyncedItems() async {
-    final box = await Hive.openBox<Map>(_syncStatusBox);
-    return box.values
-        .where((status) => !status['isSynced'])
-        .map((status) => status['key'] as String)
-        .toList();
+  Future<String?> getLastRequestTime() async {
+    return _prefs.getString('last_request_time');
   }
 
-  static Future<void> markAsSynced(String key) async {
-    await _updateSyncStatus(key, true);
-  }
-
-  // Clear local data
-  static Future<void> clearAll() async {
-    final ideasBox = await Hive.openBox<Idea>(_ideasBox);
-    final projectsBox = await Hive.openBox<ProjectModel>(_projectsBox);
-    final categoriesBox = await Hive.openBox<Category>(_categoriesBox);
-    final syncStatusBox = await Hive.openBox<Map>(_syncStatusBox);
-
-    await ideasBox.clear();
-    await projectsBox.clear();
-    await categoriesBox.clear();
-    await syncStatusBox.clear();
+  Future<void> setLastRequestTime(String time) async {
+    await _prefs.setString('last_request_time', time);
   }
 }

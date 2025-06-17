@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../services/firebase_service.dart';
-import '../models/idea.dart';
+import '../models/idea_model.dart';
 import '../models/project_model.dart';
+import '../services/local_storage.dart';
 
 class IdeasScreen extends StatefulWidget {
-  final String projectId;
+  final String? projectId;
 
   const IdeasScreen({
     super.key,
-    required this.projectId,
+    this.projectId,
   });
 
   @override
@@ -20,18 +21,25 @@ class _IdeasScreenState extends State<IdeasScreen> {
   final TextEditingController _ideaTitleController = TextEditingController();
   final TextEditingController _ideaDescriptionController =
       TextEditingController();
-  final FirebaseService _firebaseService = FirebaseService();
+  late final FirebaseService _firebaseService;
   ProjectModel? _project;
 
   @override
   void initState() {
     super.initState();
+    _initServices();
+  }
+
+  Future<void> _initServices() async {
+    final localStorage = await LocalStorage.instance;
+    _firebaseService = FirebaseService(localStorage: localStorage);
     _loadProject();
   }
 
   Future<void> _loadProject() async {
-    final project = await _firebaseService.getProject(widget.projectId);
-    if (project != null) {
+    if (widget.projectId == null) return;
+    final project = await _firebaseService.getProject(widget.projectId!);
+    if (project != null && mounted) {
       setState(() {
         _project = project;
       });
@@ -41,13 +49,34 @@ class _IdeasScreenState extends State<IdeasScreen> {
   Future<void> _createIdea() async {
     if (_ideaTitleController.text.isEmpty) return;
 
-    final idea = Idea.create(
+    final userId = _firebaseService.currentUserId;
+    if (userId == null) {
+      throw Exception('User not logged in');
+    }
+
+    final idea = IdeaModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: _ideaTitleController.text,
       description: _ideaDescriptionController.text,
+      categoryId: 'manual',
+      userId: userId,
+      projectId: widget.projectId ?? '',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      isArchived: false,
+      tags: [],
+      metadata: {
+        'isQuickIdea': false,
+        'isAIGenerated': false,
+        'features': [],
+        'targetAudience': [],
+        'challenges': [],
+        'marketOpportunity': '',
+      },
     );
 
     try {
-      await _firebaseService.createIdea(idea, widget.projectId);
+      await _firebaseService.createIdea(idea);
       _ideaTitleController.clear();
       _ideaDescriptionController.clear();
     } catch (e) {
@@ -65,6 +94,13 @@ class _IdeasScreenState extends State<IdeasScreen> {
       appBar: AppBar(
         title: Text(_project?.title ?? 'Ideas'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.home),
+            onPressed: () => context.go('/'),
+            tooltip: 'Go Home',
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -97,8 +133,8 @@ class _IdeasScreenState extends State<IdeasScreen> {
             ),
           ),
           Expanded(
-            child: StreamBuilder<List<Idea>>(
-              stream: _firebaseService.getIdeas(widget.projectId),
+            child: FutureBuilder<List<IdeaModel>>(
+              future: _firebaseService.getIdeas(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(child: Text('Error: ${snapshot.error}'));
@@ -139,11 +175,15 @@ class _IdeasScreenState extends State<IdeasScreen> {
                               icon: const Icon(Icons.share),
                               onPressed: () async {
                                 try {
-                                  if (idea.isShared) {
-                                    await _firebaseService.unshareIdea(idea.id);
-                                  } else {
-                                    await _firebaseService.shareIdea(idea.id);
-                                  }
+                                  final updatedIdea = idea.copyWith(
+                                    metadata: {
+                                      ...idea.metadata,
+                                      'isShared':
+                                          !(idea.metadata['isShared'] ?? false),
+                                    },
+                                  );
+                                  await _firebaseService
+                                      .updateIdea(updatedIdea);
                                 } catch (e) {
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
@@ -161,10 +201,7 @@ class _IdeasScreenState extends State<IdeasScreen> {
                               icon: const Icon(Icons.delete),
                               onPressed: () async {
                                 try {
-                                  await _firebaseService.deleteIdea(
-                                    idea.id,
-                                    widget.projectId,
-                                  );
+                                  await _firebaseService.deleteIdea(idea.id);
                                 } catch (e) {
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(

@@ -1,28 +1,49 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 class QuickActionsBar extends StatelessWidget {
-  const QuickActionsBar({super.key});
+  final VoidCallback onManualIdea;
+  final VoidCallback onGenerateIdeas;
+
+  const QuickActionsBar({
+    Key? key,
+    required this.onManualIdea,
+    required this.onGenerateIdeas,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _buildActionButton(
+    return LayoutBuilder(builder: (context, constraints) {
+      final isMobile = constraints.maxWidth < 600;
+
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          SizedBox(
+            width: isMobile
+                ? constraints.maxWidth
+                : (constraints.maxWidth - 8) / 2,
+            child: _buildActionButton(
               context,
-              icon: Icons.add,
-              label: 'Quick Idea',
-              onTap: () => context.push('/quick-idea'),
-              color: Theme.of(context).colorScheme.primary,
+              icon: Icons.edit,
+              label: 'Manual Idea',
+              onTap: onManualIdea,
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+          SizedBox(
+            width: isMobile
+                ? constraints.maxWidth
+                : (constraints.maxWidth - 8) / 2,
+            child: _buildActionButton(
+              context,
+              icon: Icons.auto_awesome,
+              label: 'Generate Ideas',
+              onTap: onGenerateIdeas,
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildActionButton(
@@ -30,26 +51,31 @@ class QuickActionsBar extends StatelessWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-    required Color color,
   }) {
-    return Material(
-      color: color.withOpacity(0.1),
-      borderRadius: BorderRadius.circular(12),
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Theme.of(context).dividerColor,
+        ),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 8),
+              Icon(icon),
+              const SizedBox(height: 8),
               Text(
                 label,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

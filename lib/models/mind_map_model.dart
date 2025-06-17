@@ -7,6 +7,7 @@ class MindMapModel {
   final List<Connection> connections;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String userId;
 
   MindMapModel({
     required this.id,
@@ -15,9 +16,10 @@ class MindMapModel {
     required this.connections,
     required this.createdAt,
     required this.updatedAt,
+    required this.userId,
   });
 
-  factory MindMapModel.fromFirestore(DocumentSnapshot doc) {
+  factory MindMapModel.fromFirestore(DocumentSnapshot doc, {String? userId}) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
     return MindMapModel(
       id: doc.id,
@@ -31,6 +33,7 @@ class MindMapModel {
           .toList(),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+      userId: userId ?? data['userId'] ?? '',
     );
   }
 
@@ -42,6 +45,7 @@ class MindMapModel {
           connections.map((connection) => connection.toMap()).toList(),
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
+      'userId': userId,
     };
   }
 
@@ -52,6 +56,7 @@ class MindMapModel {
     List<Connection>? connections,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? userId,
   }) {
     return MindMapModel(
       id: id ?? this.id,
@@ -60,6 +65,7 @@ class MindMapModel {
       connections: connections ?? this.connections,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      userId: userId ?? this.userId,
     );
   }
 }

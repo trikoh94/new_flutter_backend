@@ -1,107 +1,173 @@
-import 'dart:js_util';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:go_router/go_router.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'screens/home_screen.dart';
-import 'screens/projects_screen.dart';
-import 'screens/ideas_screen.dart';
-import 'screens/mind_map_screen.dart';
-import 'screens/portfolio_screen.dart';
-import 'screens/community_screen.dart';
-import 'screens/auth/login_screen.dart';
-import 'screens/auth/signup_screen.dart';
-import 'screens/ai/idea_generator_screen.dart';
-import 'screens/ai/mind_map_analyzer_screen.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:uuid/uuid.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:js' as js;
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
+import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'firebase_options.dart';
+import 'services/auth_service.dart';
+
+import 'providers/idea_implementation_provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/idea_provider.dart';
+import 'providers/category_provider.dart';
+import 'providers/theme_provider.dart';
+import 'providers/portfolio_provider.dart';
+import 'providers/project_provider.dart';
+import 'services/firebase_service.dart';
+import 'services/ai_service.dart';
+import 'services/idea_service.dart';
+import 'services/idea_implementation_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'config/go_router.dart';
+import 'services/local_storage.dart';
+import 'services/analytics_service.dart';
+import 'screens/ideas_hub_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+// Custom JSON encoder function to handle Icon widgets
+Object? _customJsonEncoder(Object? object) {
+  if (object is Icon) {
+    return {
+      'type': 'Icon',
+      'icon': object.icon.toString(),
+      'size': object.size,
+      'color': object.color?.value,
+    };
+  }
+  return object;
+}
+
+class AppServices {
+  final LocalStorage localStorage;
+  final FirebaseService firebaseService;
+  final AIService? aiService;
+  final IdeaImplementationService ideaImplementationService;
+  final IdeaService ideaService;
+  final AuthService authService;
+  final AnalyticsService analyticsService;
+
+  AppServices({
+    required this.localStorage,
+    required this.firebaseService,
+    this.aiService,
+    required this.ideaImplementationService,
+    required this.ideaService,
+    required this.authService,
+    required this.analyticsService,
+  });
+
+  static Future<AppServices> initialize() async {
+    final localStorage = await LocalStorage.instance;
+    final firebaseService = FirebaseService(localStorage: localStorage);
+    final authService = AuthService();
+    final aiService = AIService(
+      localStorage: localStorage,
+      firebaseService: firebaseService,
+    );
+    final ideaImplementationService = IdeaImplementationService(
+      firestore: FirebaseFirestore.instance,
+      firebaseService: firebaseService,
+    );
+    final ideaService = await IdeaService.create(
+      firebaseService: firebaseService,
+      aiService: aiService,
+    );
+    final analyticsService = AnalyticsService(firebaseService);
+
+    return AppServices(
+      localStorage: localStorage,
+      firebaseService: firebaseService,
+      aiService: aiService,
+      ideaImplementationService: ideaImplementationService,
+      ideaService: ideaService,
+      authService: authService,
+      analyticsService: analyticsService,
+    );
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: ".env");
+
+  // Initialize Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const MyApp());
+
+  // Firestore 설정
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    sslEnabled: true,
+    host: 'firestore.googleapis.com',
+    ignoreUndefinedProperties: true,
+  );
+
+  // Firebase Auth 설정
+  if (kIsWeb) {
+    await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+    FirebaseAuth.instance.setSettings(
+      appVerificationDisabledForTesting: false,
+    );
+  }
+
+  // Initialize services
+  final appServices = await AppServices.initialize();
+
+  // Test API connection
+  final ideaService = appServices.ideaService;
+  final isConnected = await ideaService.testConnection();
+  print('API Connection Test Result: $isConnected');
+
+  // Listen to auth state changes
+  FirebaseAuth.instance.authStateChanges().listen((user) async {
+    if (user != null) {
+      print('User logged in: ${user.uid}');
+    } else {
+      print('User logged out');
+    }
+  });
+
+  runApp(
+    MultiProvider(
+      providers: [
+        Provider<AppServices>.value(value: appServices),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(
+          create: (_) => IdeaProvider(appServices.firebaseService),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => CategoryProvider(appServices.firebaseService),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ThemeProvider(appServices.localStorage),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => PortfolioProvider(appServices.firebaseService),
+        ),
+        ChangeNotifierProvider(
+          create: (context) {
+            final provider = ProjectProvider(appServices.firebaseService);
+            provider.loadProjects();
+            return provider;
+          },
+        ),
+        ChangeNotifierProvider(
+          create: (_) => IdeaImplementationProvider(
+            service: appServices.ideaImplementationService,
+          ),
+        ),
+        Provider<LocalStorage>.value(value: appServices.localStorage),
+        Provider<FirebaseService>.value(value: appServices.firebaseService),
+        Provider<IdeaService>.value(value: appServices.ideaService),
+        Provider<AuthService>.value(value: appServices.authService),
+        Provider<AIService>.value(value: appServices.aiService!),
+        Provider<AnalyticsService>.value(value: appServices.analyticsService),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
-
-final router = GoRouter(
-  initialLocation: '/',
-  redirect: (context, state) {
-    final auth = FirebaseAuth.instance;
-    final isAuth = auth.currentUser != null;
-    final isAuthRoute =
-        state.matchedLocation == '/login' || state.matchedLocation == '/signup';
-
-    if (!isAuth && !isAuthRoute) {
-      return '/login';
-    }
-    if (isAuth && isAuthRoute) {
-      return '/';
-    }
-    return null;
-  },
-  routes: [
-    GoRoute(
-      path: '/',
-      name: 'home',
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: '/login',
-      name: 'login',
-      builder: (context, state) => const LoginScreen(),
-    ),
-    GoRoute(
-      path: '/signup',
-      name: 'signup',
-      builder: (context, state) => const SignupScreen(),
-    ),
-    GoRoute(
-      path: '/projects',
-      name: 'projects',
-      builder: (context, state) => const ProjectsScreen(),
-    ),
-    GoRoute(
-      path: '/projects/:projectId',
-      name: 'project_ideas',
-      builder: (context, state) => IdeasScreen(
-        projectId: state.pathParameters['projectId']!,
-      ),
-    ),
-    GoRoute(
-      path: '/mind-map/:projectId',
-      name: 'mind_map',
-      builder: (context, state) => MindMapScreen(
-        projectId: state.pathParameters['projectId']!,
-      ),
-    ),
-    GoRoute(
-      path: '/community',
-      name: 'community',
-      builder: (context, state) => const CommunityScreen(projectId: 'default'),
-    ),
-    GoRoute(
-      path: '/ai/generate/:projectId',
-      name: 'ai_generate',
-      builder: (context, state) => IdeaGeneratorScreen(
-        projectId: state.pathParameters['projectId']!,
-      ),
-    ),
-    GoRoute(
-      path: '/ai/analyze/:projectId',
-      name: 'ai_analyze',
-      builder: (context, state) => MindMapAnalyzerScreen(
-        ideas: [], // TODO: Load ideas from Firestore
-      ),
-    ),
-  ],
-);
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -111,46 +177,18 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'Ideation',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
+        textTheme: GoogleFonts.notoSansKrTextTheme().copyWith(
+          headlineLarge: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+          headlineMedium: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+          headlineSmall: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+          titleLarge: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+          titleMedium: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+          titleSmall: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+        ),
       ),
       routerConfig: router,
-    );
-  }
-}
-
-class Idea {
-  final String id;
-  final String title;
-  final String description;
-  final DateTime createdAt;
-  final List<String> connectedIdeas;
-
-  Idea({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.createdAt,
-    required this.connectedIdeas,
-  });
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'title': title,
-      'description': description,
-      'createdAt': createdAt.toIso8601String(),
-      'connectedIdeas': connectedIdeas,
-    };
-  }
-
-  factory Idea.fromMap(Map<String, dynamic> map) {
-    return Idea(
-      id: map['id'],
-      title: map['title'],
-      description: map['description'],
-      createdAt: DateTime.parse(map['createdAt']),
-      connectedIdeas: List<String>.from(map['connectedIdeas']),
     );
   }
 }

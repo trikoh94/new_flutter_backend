@@ -1,57 +1,58 @@
-import 'package:hive/hive.dart';
-import 'package:uuid/uuid.dart';
-import 'idea.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'idea_model.dart';
 
-part 'category.g.dart';
-
-@HiveType(typeId: 1)
 class Category {
-  @HiveField(0)
   final String id;
-
-  @HiveField(1)
   final String name;
-
-  @HiveField(2)
   final String description;
-
-  @HiveField(3)
+  final String color;
+  final String icon;
   final DateTime createdAt;
-
-  @HiveField(4)
-  final List<Idea> ideas;
+  final List<IdeaModel> ideas;
 
   Category({
     required this.id,
     required this.name,
     required this.description,
+    required this.color,
+    required this.icon,
     required this.createdAt,
     required this.ideas,
   });
 
-  factory Category.create({
+  factory Category.newCategory({
     required String name,
     required String description,
+    required String color,
+    required String icon,
   }) {
     return Category(
-      id: const Uuid().v4(),
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
       name: name,
       description: description,
+      color: color,
+      icon: icon,
       createdAt: DateTime.now(),
       ideas: [],
     );
   }
 
   Category copyWith({
+    String? id,
     String? name,
     String? description,
-    List<Idea>? ideas,
+    String? color,
+    String? icon,
+    DateTime? createdAt,
+    List<IdeaModel>? ideas,
   }) {
     return Category(
-      id: id,
+      id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
-      createdAt: createdAt,
+      color: color ?? this.color,
+      icon: icon ?? this.icon,
+      createdAt: createdAt ?? this.createdAt,
       ideas: ideas ?? this.ideas,
     );
   }
@@ -61,6 +62,8 @@ class Category {
       'id': id,
       'name': name,
       'description': description,
+      'color': color,
+      'icon': icon,
       'createdAt': createdAt.toIso8601String(),
       'ideas': ideas.map((idea) => idea.toMap()).toList(),
     };
@@ -68,11 +71,93 @@ class Category {
 
   factory Category.fromMap(Map<String, dynamic> map) {
     return Category(
-      id: map['id'],
-      name: map['name'],
-      description: map['description'],
-      createdAt: DateTime.parse(map['createdAt']),
-      ideas: (map['ideas'] as List).map((idea) => Idea.fromMap(idea)).toList(),
+      id: map['id'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      name: map['name'] ?? '',
+      description: map['description'] ?? '',
+      color: map['color'] ?? '',
+      icon: map['icon'] ?? '',
+      createdAt:
+          DateTime.parse(map['createdAt'] ?? DateTime.now().toIso8601String()),
+      ideas: (map['ideas'] as List)
+          .map((idea) => IdeaModel.fromMap(idea))
+          .toList(),
     );
+  }
+
+  factory Category.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Category(
+      id: doc.id,
+      name: data['name'] ?? '',
+      description: data['description'] ?? '',
+      color: data['color'] ?? '',
+      icon: data['icon'] ?? '',
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      ideas: (data['ideas'] as List)
+          .map((idea) => IdeaModel.fromMap(idea))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'name': name,
+      'description': description,
+      'color': color,
+      'icon': icon,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'ideas': ideas.map((idea) => idea.toMap()).toList(),
+    };
+  }
+
+  factory Category.fromJson(Map<String, dynamic> json) {
+    return Category(
+      id: json['id'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      name: json['name'] ?? '',
+      description: json['description'] ?? '',
+      color: json['color'] ?? '',
+      icon: json['icon'] ?? '',
+      createdAt:
+          DateTime.parse(json['createdAt'] ?? DateTime.now().toIso8601String()),
+      ideas: (json['ideas'] as List)
+          .map((idea) => IdeaModel.fromMap(idea))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'description': description,
+      'color': color,
+      'icon': icon,
+      'createdAt': createdAt.toIso8601String(),
+      'ideas': ideas.map((idea) => idea.toMap()).toList(),
+    };
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is Category &&
+        other.id == id &&
+        other.name == name &&
+        other.description == description &&
+        other.color == color &&
+        other.icon == icon &&
+        other.createdAt == createdAt &&
+        other.ideas == ideas;
+  }
+
+  @override
+  int get hashCode {
+    return id.hashCode ^
+        name.hashCode ^
+        description.hashCode ^
+        color.hashCode ^
+        icon.hashCode ^
+        createdAt.hashCode ^
+        ideas.hashCode;
   }
 }

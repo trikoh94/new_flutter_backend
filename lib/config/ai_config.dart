@@ -1,39 +1,53 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AIConfig {
-  // API endpoints
-  static const String baseUrl =
-      'https://ai-sdk-starter-groq-tau-five.vercel.app';
-  static const String chatEndpoint = '$baseUrl/api/chat';
+  // API 기본 URL
+  static const String baseUrl = String.fromEnvironment(
+    'AI_API_BASE_URL',
+    defaultValue: 'https://ideation-hub-backend.vercel.app/api',
+  );
 
-  // API Key from environment variables - not needed for backend API
-  static String get apiKey => '';
+  // API 엔드포인트
+  static String get quickIdeaEndpoint => '$baseUrl/groq/quick-ideas';
+  static String get generateIdeaEndpoint => '$baseUrl/groq/generate-ideas';
+  static String get analyzeIdeasEndpoint => '$baseUrl/groq/analyze-ideas';
+  static String get generatePortfolioEndpoint =>
+      '$baseUrl/groq/generate-portfolio';
+  static String get editPortfolioEndpoint => '$baseUrl/groq/edit-portfolio';
 
-  // Request configurations
-  static const int requestTimeout = 30000; // 30 seconds
+  // API 요청 헤더
+  static Map<String, String> get headers {
+    const apiKey = String.fromEnvironment('GROQ_API_KEY', defaultValue: '');
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $apiKey',
+    };
+  }
+
+  // 에러 메시지
+  static const Map<String, String> errorMessages = {
+    'timeout': '요청 시간이 초과되었습니다. 다시 시도해주세요.',
+    'network_error': '네트워크 연결에 문제가 있습니다. 인터넷 연결을 확인해주세요.',
+    'api_error': 'API 서버에 문제가 발생했습니다. 잠시 후 다시 시도해주세요.',
+    'invalid_response': '서버로부터 잘못된 응답을 받았습니다. 다시 시도해주세요.',
+    'unauthorized': '인증에 실패했습니다. API 키를 확인해주세요.',
+  };
+
+  // Request configuration
+  static const int timeout = 30; // seconds
   static const int maxRetries = 3;
 
-  // Headers for API requests
-  static Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-      };
-
-  // Model configurations
-  static const String defaultModel =
-      'meta-llama/llama-4-scout-17b-16e-instruct';
-  static const double temperature = 0.7;
-  static const int maxTokens = 1000;
-
-  // Error messages
-  static const String apiKeyMissing = 'API key is not configured';
-  static const String requestFailed = 'Failed to make request to AI service';
-  static const String invalidResponse = 'Invalid response from AI service';
+  // Model configuration
+  static const String defaultModel = 'llama-3.3-70b-versatile';
+  static const double defaultTemperature = 0.7;
+  static const int maxTokens = 2000;
 
   // Feature flags
   static const bool enableStreaming = true;
   static const bool enableCache = true;
 
-  // Cache configurations
-  static const int cacheDuration = 3600; // 1 hour in seconds
-  static const int maxCacheSize = 100; // Maximum number of cached responses
+  // Cache configuration
+  static const Map<String, dynamic> cacheConfig = {
+    'duration': Duration(hours: 1),
+    'maxSize': 100,
+  };
 }

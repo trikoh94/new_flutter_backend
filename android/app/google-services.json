@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "251902954623",
+    "project_id": "ideation-9a4c5",
+    "storage_bucket": "ideation-9a4c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:251902954623:android:48129e592f544239c1834a",
+        "android_client_info": {
+          "package_name": "com.triko.ideation"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnvVwnNt5jeHT1b1t2dATmG-KtTkKmdJU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

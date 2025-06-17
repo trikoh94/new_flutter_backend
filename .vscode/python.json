@@ -1,0 +1,121 @@
+{
+    "Firebase Analytics Setup": {
+        "prefix": "fbanalytics",
+        "body": [
+            "import firebase_admin",
+            "from firebase_admin import credentials, firestore",
+            "import pandas as pd",
+            "import streamlit as st",
+            "import plotly.express as px",
+            "from datetime import datetime, timedelta",
+            "",
+            "class UserBehaviorAnalytics:",
+            "    def __init__(self):",
+            "        self.cred = credentials.Certificate('path/to/serviceAccountKey.json')",
+            "        self.db = firestore.client()",
+            "    ",
+            "    def get_user_events(self):",
+            "        events = self.db.collection('analytics_events').get()",
+            "        data = []",
+            "        for event in events:",
+            "            event_data = event.to_dict()",
+            "            data.append({",
+            "                'event_name': event_data.get('name'),",
+            "                'user_id': event_data.get('user_id'),",
+            "                'timestamp': event_data.get('timestamp'),",
+            "                'parameters': event_data.get('parameters', {})",
+            "            })",
+            "        return pd.DataFrame(data)",
+            "",
+            "    def show_dashboard(self):",
+            "        st.title('사용자 행동 분석')",
+            "        df = self.get_user_events()",
+            "        # 대시보드 로직",
+            "        pass",
+            "",
+            "if __name__ == \"__main__\":",
+            "    analytics = UserBehaviorAnalytics()",
+            "    analytics.show_dashboard()"
+        ],
+        "description": "사용자 행동 분석 기본 설정"
+    },
+    "Streamlit Chart": {
+        "prefix": "stchart",
+        "body": [
+            "st.subheader('${1:차트 제목}')",
+            "fig = px.${2:bar}(df, x='${3:x축}', y='${4:y축}', title='${5:차트 제목}')",
+            "st.plotly_chart(fig)"
+        ],
+        "description": "Streamlit 차트 생성"
+    },
+    "Firebase Data Collection": {
+        "prefix": "fbcollect",
+        "body": [
+            "${1:collection} = self.db.collection('${2:collection_name}').get()",
+            "${3:data} = []",
+            "for doc in ${1:collection}:",
+            "    data = doc.to_dict()",
+            "    ${3:data}.append({",
+            "        'id': doc.id,",
+            "        ${4:key}: data.get('${4:key}'),",
+            "    })",
+            "return pd.DataFrame(${3:data})"
+        ],
+        "description": "Firebase 데이터 수집"
+    },
+    "User Behavior Chart": {
+        "prefix": "ubchart",
+        "body": [
+            "st.subheader('${1:분석 제목}')",
+            "df['date'] = pd.to_datetime(df['timestamp'])",
+            "daily_events = df.groupby(['date', 'event_name']).size().reset_index(name='count')",
+            "fig = px.line(daily_events, x='date', y='count', color='event_name',",
+            "    title='${2:이벤트 추이}')",
+            "st.plotly_chart(fig)"
+        ],
+        "description": "사용자 행동 차트 생성"
+    },
+    "Funnel Analysis": {
+        "prefix": "funnel",
+        "body": [
+            "st.subheader('${1:퍼널 분석}')",
+            "funnel_steps = ['page_loaded', 'idea_created', 'project_created', 'portfolio_submitted']",
+            "funnel_data = []",
+            "for step in funnel_steps:",
+            "    count = len(df[df['event_name'] == step])",
+            "    funnel_data.append({'step': step, 'count': count})",
+            "funnel_df = pd.DataFrame(funnel_data)",
+            "fig = px.funnel(funnel_df, x='count', y='step', title='${2:전환 퍼널}')",
+            "st.plotly_chart(fig)"
+        ],
+        "description": "퍼널 분석 차트"
+    },
+    "Bounce Rate Analysis": {
+        "prefix": "bounce",
+        "body": [
+            "st.subheader('${1:이탈률 분석}')",
+            "bounce_users = df[df['event_name'] == 'login_bounce']['user_id'].unique()",
+            "total_users = df['user_id'].unique()",
+            "bounce_rate = len(bounce_users) / len(total_users) * 100",
+            "st.metric('이탈률', f'{bounce_rate:.1f}%')",
+            "",
+            "st.subheader('이탈 사용자 행동 패턴')",
+            "bounce_events = df[df['user_id'].isin(bounce_users)]",
+            "event_counts = bounce_events['event_name'].value_counts()",
+            "fig = px.bar(x=event_counts.index, y=event_counts.values, title='${2:이탈 사용자 이벤트}')",
+            "st.plotly_chart(fig)"
+        ],
+        "description": "이탈률 분석"
+    },
+    "User Journey Analysis": {
+        "prefix": "journey",
+        "body": [
+            "st.subheader('${1:사용자 여정 분석}')",
+            "user_journeys = df.sort_values('timestamp').groupby('user_id')['event_name'].agg(list)",
+            "journey_counts = user_journeys.value_counts().head(10)",
+            "fig = px.bar(x=journey_counts.index, y=journey_counts.values, title='${2:상위 10개 사용자 여정}')",
+            "st.plotly_chart(fig)"
+        ],
+        "description": "사용자 여정 분석"
+    }
+} 

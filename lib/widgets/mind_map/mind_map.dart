@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../models/idea.dart';
+import '../../models/idea_model.dart';
 
 class MindMap extends StatelessWidget {
-  final List<Idea> ideas;
+  final List<IdeaModel> ideas;
   final TransformationController transformationController;
-  final Function(Idea) onIdeaTap;
+  final Function(IdeaModel) onIdeaTap;
 
   const MindMap({
     super.key,
@@ -29,8 +29,8 @@ class MindMap extends StatelessWidget {
           ),
           // Draw idea nodes
           ...ideas.map((idea) => Positioned(
-                left: idea.x,
-                top: idea.y,
+                left: idea.metadata['x'],
+                top: idea.metadata['y'],
                 child: GestureDetector(
                   onTap: () => onIdeaTap(idea),
                   child: IdeaNode(idea: idea),
@@ -43,7 +43,7 @@ class MindMap extends StatelessWidget {
 }
 
 class ConnectionPainter extends CustomPainter {
-  final List<Idea> ideas;
+  final List<IdeaModel> ideas;
 
   ConnectionPainter({required this.ideas});
 
@@ -54,17 +54,19 @@ class ConnectionPainter extends CustomPainter {
       ..strokeWidth = 2;
 
     for (final idea in ideas) {
-      for (final connectedId in idea.connectedIdeas) {
-        final connectedIdea = ideas.firstWhere(
-          (i) => i.id == connectedId,
-          orElse: () => idea,
-        );
+      if (idea.metadata['connectedIdeas'] != null) {
+        for (final connectedId in idea.metadata['connectedIdeas']!) {
+          final connectedIdea = ideas.firstWhere(
+            (i) => i.id == connectedId,
+            orElse: () => idea,
+          );
 
-        canvas.drawLine(
-          Offset(idea.x + 50, idea.y + 25),
-          Offset(connectedIdea.x + 50, connectedIdea.y + 25),
-          paint,
-        );
+          canvas.drawLine(
+            Offset(idea.metadata['x'] + 50, idea.metadata['y'] + 25),
+            Offset(connectedIdea.metadata['x'] + 50, connectedIdea.metadata['y'] + 25),
+            paint,
+          );
+        }
       }
     }
   }
@@ -74,7 +76,7 @@ class ConnectionPainter extends CustomPainter {
 }
 
 class IdeaNode extends StatelessWidget {
-  final Idea idea;
+  final IdeaModel idea;
 
   const IdeaNode({
     super.key,
