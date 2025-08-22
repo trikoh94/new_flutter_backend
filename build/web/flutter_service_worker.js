@@ -3,16 +3,17 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"assets/AssetManifest.bin": "efec070af534879dc45835431506b754",
-"assets/AssetManifest.bin.json": "50e79f0231d6da9136895458a5c418a3",
-"assets/AssetManifest.json": "ef97527711869afb956cf6c883f8735b",
+const RESOURCES = {"assets/AssetManifest.bin": "bd31aaa691d5f130d1398f51683daf00",
+"assets/AssetManifest.bin.json": "95432f875b1bde7da13c3cf40f4733d3",
+"assets/AssetManifest.json": "89ff3ffb9f898700c877a5ca65c1433b",
 "assets/assets/config.env": "35bcfa9b3cfbfc72b8414467890ae0d7",
 "assets/assets/icons/favicon.ico": "581e2ea1ad67b2f2a5c043482f5062a8",
 "assets/assets/icons/icon-192x192.png": "84315c5f73bfb553cf74e859378dbccf",
 "assets/assets/icons/icon-512x512.png": "c0a8a8e9136f0ad0fa3c469e086484f5",
+"assets/assets/images/arch.png": "b7a27a6c75ecf7bdf447191213bfb053",
 "assets/assets/images/logo.png": "953c30eee493e4a246e5a27a8ad55750",
 "assets/FontManifest.json": "dc3d03800ccca4601324923c0b1d6d57",
-"assets/fonts/MaterialIcons-Regular.otf": "d1b3f086576f43a637f1519347c7e60e",
+"assets/fonts/MaterialIcons-Regular.otf": "44f8942c35efc44e03b470426695b907",
 "assets/NOTICES": "cdf04d1fcd9328525d33269db5987c95",
 "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "33b7d9392238c04c131b6ce224e13711",
 "assets/packages/quill_native_bridge_linux/assets/xclip": "d37b0dbbc8341839cde83d351f96279e",
@@ -30,7 +31,7 @@ const RESOURCES = {"assets/AssetManifest.bin": "efec070af534879dc45835431506b754
 "canvaskit/skwasm_st.js.symbols": "c7e7aac7cd8b612defd62b43e3050bdd",
 "canvaskit/skwasm_st.wasm": "56c3973560dfcbf28ce47cebe40f3206",
 "flutter.js": "76f08d47ff9f5715220992f993002504",
-"flutter_bootstrap.js": "2ad35f0e22ce8751d75e79b757efa7e8",
+"flutter_bootstrap.js": "03053b3b95f158517a96411e8022314d",
 "icons/android-chrome-192x192.png": "1280b76e8fea41a0c924c60a752a833c",
 "icons/android-chrome-512x512.png": "89ea860b37c0632f7e40e2c149448bd0",
 "icons/apple-touch-icon.png": "aa428e106f784c9ce5437b10c60db9bc",
@@ -39,9 +40,9 @@ const RESOURCES = {"assets/AssetManifest.bin": "efec070af534879dc45835431506b754
 "icons/Icon-512.png": "96e752610906ba2a93c65f8abe1645f1",
 "icons/Icon-maskable-192.png": "c457ef57daa1d16f64b27b786ec2ea3c",
 "icons/Icon-maskable-512.png": "301a7604d45b3e739efc881eb04896ea",
-"index.html": "537f3930338bc8d89573d692f378e729",
-"/": "537f3930338bc8d89573d692f378e729",
-"main.dart.js": "43d95af3204f2fe4f8991583ceafad45",
+"index.html": "4ffbec30d5c0a4da8792a9d0f8a6e377",
+"/": "4ffbec30d5c0a4da8792a9d0f8a6e377",
+"main.dart.js": "eb23934953f9403b41c998bee9882a83",
 "manifest.json": "fe4fe205ad1f8caf2ddf70eed1551bbc",
 "version.json": "e10ca760e90ddb7777d3f8c8815cc698"};
 // The application shell files that are downloaded before a service worker can

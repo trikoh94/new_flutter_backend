@@ -197,6 +197,7 @@ final router = GoRouter(
             analyticsService: context.read<AnalyticsService>(),
             firebaseService: context.read<FirebaseService>(),
             portfolio: snapshot.data!,
+            aiService: context.read<AIService>(),
           );
         },
       ),
@@ -227,6 +228,7 @@ final router = GoRouter(
                   projects: projectsSnapshot.data!,
                   initialPortfolio: portfolioSnapshot.data!,
                   analyticsService: context.read<AnalyticsService>(),
+                  aiService: context.read<AIService>(),
                 );
               },
             );

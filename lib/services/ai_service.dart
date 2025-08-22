@@ -387,6 +387,14 @@ class AIService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
+      print(
+          '[DEBUG] AIService: Edited sections: ${data['edited_sections']?.keys}');
+      print(
+          '[DEBUG] AIService: Executive Summary: ${data['edited_sections']?['Executive Summary']?.substring(0, 100)}...');
+    }
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
       return {
         'edited_sections': data['edited_sections'] ?? {},
         'feedback': data['feedback'] ?? {},
@@ -973,6 +981,79 @@ Please ensure that:
       }
     } catch (e) {
       throw Exception('Error generating content: $e');
+    }
+  }
+
+  // AI Review & Suggest - 아이디어 분석 및 포트폴리오 구성 제안
+  Future<Map<String, dynamic>> analyzeIdeasForPortfolio({
+    required ProjectModel project,
+    required List<IdeaModel> ideas,
+    Map<String, dynamic>? userPreferences,
+  }) async {
+    try {
+      print('[AIService] Analyzing ideas for project: ${project.title}');
+
+      final response = await _makeRequest('/groq/analyze-ideas', {
+        'project': project.toJson(),
+        'ideas': ideas.map((idea) => idea.toJson()).toList(),
+        'userPreferences': userPreferences ?? {},
+      });
+
+      print('[AIService] Analysis completed successfully');
+      _analysisCount++;
+
+      return response;
+    } catch (e) {
+      print('[AIService] Error analyzing ideas: $e');
+      throw Exception('Failed to analyze ideas: $e');
+    }
+  }
+
+  // Smart Enhancement - 포트폴리오 개선 제안
+  Future<Map<String, dynamic>> enhancePortfolio({
+    required PortfolioModel portfolio,
+    String enhancementType = 'general',
+    Map<String, dynamic>? userPreferences,
+  }) async {
+    try {
+      print('[AIService] Enhancing portfolio: ${portfolio.title}');
+
+      // PortfolioModel을 Map으로 변환
+      final portfolioData = {
+        'id': portfolio.id,
+        'title': portfolio.title,
+        'description': portfolio.description,
+        'userId': portfolio.userId,
+        'projectIds': portfolio.projectIds,
+        'sections': portfolio.sections
+            .map((section) => {
+                  'id': section.id,
+                  'title': section.title,
+                  'content': section.content,
+                })
+            .toList(),
+        'metadata': portfolio.metadata,
+        'technologies': portfolio.technologies,
+        'type': portfolio.type,
+        'status': portfolio.status,
+        'isPublic': portfolio.isPublic,
+        'createdAt': portfolio.createdAt.toIso8601String(),
+        'updatedAt': portfolio.updatedAt.toIso8601String(),
+      };
+
+      final response = await _makeRequest('/groq/enhance-portfolio', {
+        'portfolio': portfolioData,
+        'enhancementType': enhancementType,
+        'userPreferences': userPreferences ?? {},
+      });
+
+      print('[AIService] Enhancement completed successfully');
+      _enhancedIdeasCount++;
+
+      return response;
+    } catch (e) {
+      print('[AIService] Error enhancing portfolio: $e');
+      throw Exception('Failed to enhance portfolio: $e');
     }
   }
 }

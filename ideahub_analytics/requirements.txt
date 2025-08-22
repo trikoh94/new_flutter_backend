@@ -4,5 +4,6 @@ pandas
 numpy
 scipy
 scikit-learn
-tensorflow-cpu
-firebase-admin 
+networkx
+firebase-admin
+joblib 

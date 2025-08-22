@@ -1,4 +1,3 @@
-
 class AIConfig {
   // API 기본 URL
   static const String baseUrl = String.fromEnvironment(

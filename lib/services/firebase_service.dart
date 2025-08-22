@@ -198,10 +198,18 @@ class FirebaseService implements IdeaRepository {
 
   Future<void> updatePortfolio(PortfolioModel portfolio) async {
     try {
-      await _firestore
-          .collection('portfolios')
-          .doc(portfolio.id)
-          .update(portfolio.toFirestore());
+      // 먼저 문서가 존재하는지 확인
+      final docRef = _firestore.collection('portfolios').doc(portfolio.id);
+      final doc = await docRef.get();
+
+      if (doc.exists) {
+        // 문서가 존재하면 update
+        await docRef.update(portfolio.toFirestore());
+      } else {
+        // 문서가 존재하지 않으면 set (새로 생성)
+        await docRef.set(portfolio.toFirestore());
+        print('[FirebaseService] Portfolio document created: ${portfolio.id}');
+      }
     } catch (e) {
       print('Error updating portfolio: $e');
       rethrow;
@@ -799,6 +807,51 @@ class FirebaseService implements IdeaRepository {
     });
   }
 
+  Future<List<IdeaModel>> getProjectIdeas(String projectId) async {
+    try {
+      print('[getProjectIdeas] Fetching ideas for project: $projectId');
+
+      // Get ideas from the main ideas collection that belong to this project
+      final snapshot = await _firestore
+          .collection('ideas')
+          .where('projectId', isEqualTo: projectId)
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final ideas =
+          snapshot.docs.map((doc) => IdeaModel.fromFirestore(doc)).toList();
+
+      print(
+          '[getProjectIdeas] Found ${ideas.length} ideas for project $projectId');
+
+      // Remove duplicates based on idea ID
+      final uniqueIdeas = <String, IdeaModel>{};
+      for (final idea in ideas) {
+        uniqueIdeas[idea.id] = idea;
+      }
+
+      final deduplicatedIdeas = uniqueIdeas.values.toList();
+      print(
+          '[getProjectIdeas] After deduplication: ${deduplicatedIdeas.length} unique ideas');
+
+      return deduplicatedIdeas;
+    } catch (e) {
+      print('[getProjectIdeas] Error: $e');
+      // Fallback to local storage
+      try {
+        final localIdeas = await _localStorage.getIdeas();
+        final projectIdeas =
+            localIdeas.where((idea) => idea.projectId == projectId).toList();
+        print(
+            '[getProjectIdeas] Fallback to local storage: ${projectIdeas.length} ideas');
+        return projectIdeas;
+      } catch (e) {
+        print('[getProjectIdeas] Local storage fallback error: $e');
+        return [];
+      }
+    }
+  }
+
   Future<void> logout() async {
     try {
       // Clear local storage
@@ -913,21 +966,6 @@ class FirebaseService implements IdeaRepository {
     await syncPortfolios();
     await syncCategories();
     await _localStorage.setLastSyncTime(DateTime.now());
-  }
-
-  Future<List<IdeaModel>> getProjectIdeas(String projectId) async {
-    try {
-      final snapshot = await _firestore
-          .collection('projects')
-          .doc(projectId)
-          .collection('ideas')
-          .get();
-
-      return snapshot.docs.map((doc) => IdeaModel.fromFirestore(doc)).toList();
-    } catch (e) {
-      // If Firebase fails, return from local storage
-      return await _localStorage.getIdeas();
-    }
   }
 
   Future<void> _initLocalStorage() async {
